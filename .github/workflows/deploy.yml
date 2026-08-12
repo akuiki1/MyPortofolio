@@ -15,11 +15,36 @@ jobs:
     name: Build and ship
     runs-on: ubuntu-latest
 
+    # Off until there is somewhere to deploy to. Turn it on with a repository
+    # variable (Settings > Secrets and variables > Actions > Variables):
+    #
+    #     DEPLOY_ENABLED = true
+    #
+    # Without this the job is skipped instead of failing every push with an
+    # ssh-keyscan error against an empty host.
+    if: vars.DEPLOY_ENABLED == 'true'
+
     # `staging` branch -> staging server, `main` -> production. Create the two
     # environments in Settings > Environments and put the secrets on each.
     environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
 
     steps:
+      - name: Check deployment secrets
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          missing=""
+          for name in SSH_HOST SSH_USER SSH_PRIVATE_KEY DEPLOY_PATH; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets:$missing — add them to this environment before enabling DEPLOY_ENABLED."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - name: Setup PHP
@@ -43,15 +68,24 @@ jobs:
           npm run build
 
       - name: Add the deploy key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -p "${{ secrets.SSH_PORT || 22 }}" -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
       - name: Sync the release
         # storage/ and .env stay on the server; public/build and vendor/ are
         # shipped from here so the box never needs node or composer.
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
           rsync -az --delete \
             --exclude '.git' \
@@ -59,21 +93,26 @@ jobs:
             --exclude 'node_modules' \
             --exclude 'storage' \
             --exclude '.env' \
-            -e "ssh -p ${{ secrets.SSH_PORT || 22 }}" \
-            ./ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.DEPLOY_PATH }}/"
+            -e "ssh -p $SSH_PORT" \
+            ./ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
 
       - name: Migrate and warm caches
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
-          ssh -p "${{ secrets.SSH_PORT || 22 }}" "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" << 'ENDSSH'
-            set -e
-            cd "${{ secrets.DEPLOY_PATH }}"
-            php artisan down --render="errors::503" || true
-            php artisan migrate --force
-            php artisan storage:link
-            php artisan optimize          # config + routes + views + events
-            php artisan octane:reload     # no-op if Octane is not running
-            php artisan queue:restart
-            php artisan up
+          ssh -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "DEPLOY_PATH='$DEPLOY_PATH' bash -s" << 'ENDSSH'
+          set -e
+          cd "$DEPLOY_PATH"
+          php artisan down --render="errors::503" || true
+          php artisan migrate --force
+          php artisan storage:link
+          php artisan optimize          # config + routes + views + events
+          php artisan octane:reload     # no-op if Octane is not running
+          php artisan queue:restart
+          php artisan up
           ENDSSH
 
 # ---------------------------------------------------------------------------

@@ -141,9 +141,21 @@ already wired: `Download CV`, `Contact Intent`, `Contact Submitted`, `Project Op
 
 `.github/workflows/ci.yml` runs Pint, the build and the test suite on `main` and
 `staging`. `.github/workflows/deploy.yml` builds a production bundle and rsyncs it
-over SSH, then migrates and reloads. Secrets needed per environment: `SSH_HOST`,
-`SSH_USER`, `SSH_PRIVATE_KEY`, `DEPLOY_PATH`, optional `SSH_PORT`. A Forge webhook
-alternative is in the comment at the bottom of the file.
+over SSH, then migrates and reloads. A Forge webhook alternative is in the comment at
+the bottom of the file.
+
+**Deploy is off by default.** The job is gated on a repository *variable*, so pushes
+do not fail while there is no server. To switch it on (Settings → Secrets and
+variables → Actions):
+
+1. Add the secrets, per environment (`production` for `main`, `staging` for
+   `staging`): `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `DEPLOY_PATH`, and
+   optionally `SSH_PORT`.
+2. Add the variable `DEPLOY_ENABLED` = `true`.
+
+With the variable unset the job is skipped and the run shows as successful. With it
+set but a secret missing, the first step fails immediately naming what is missing,
+instead of dying later inside `ssh-keyscan`.
 
 ### Modularity & i18n
 
