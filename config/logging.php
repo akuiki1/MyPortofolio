@@ -32,7 +32,9 @@ return [
     */
 
     'deprecations' => [
-        'channel' => env('LOG_DEPRECATIONS_CHANNEL', 'null'),
+        // `?:` not a default: LOG_DEPRECATIONS_CHANNEL=null in .env casts to PHP
+        // null, and LogManager then uses null as an array offset (fatal on PHP 8.5).
+        'channel' => env('LOG_DEPRECATIONS_CHANNEL') ?: 'null',
         'trace' => env('LOG_DEPRECATIONS_TRACE', false),
     ],
 

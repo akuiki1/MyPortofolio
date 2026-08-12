@@ -9,8 +9,13 @@
         "php": "^8.3",
         "inertiajs/inertia-laravel": "^2.0",
         "laravel/framework": "^13.8",
+        "laravel/octane": "^2.19",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",
+        "predis/predis": "^3.5",
+        "spatie/image-optimizer": "^1.10",
+        "spatie/laravel-backup": "^10.3",
+        "spatie/laravel-medialibrary": "^11.23",
         "tightenco/ziggy": "^2.0"
     },
     "require-dev": {
@@ -73,7 +78,7 @@
     },
     "extra": {
         "laravel": {
-            "dont-discover": []
+            "dont-discover": ["spatie/laravel-backup"]
         }
     },
     "config": {

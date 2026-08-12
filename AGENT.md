@@ -35,14 +35,35 @@ php artisan test    # full suite (25 tests)
 ```
 app/Http/Controllers/Auth/   Breeze auth controllers
 app/Http/Controllers/ProfileController.php
-resources/js/app.js          Inertia bootstrap — mounts Vue, registers Ziggy
+app/Http/Controllers/ProjectController.php   Public: home + project detail
+app/Http/Controllers/Admin/                  Admin dashboard + project CRUD
+app/Services/ProjectService.php              All project writes + public read cache
+app/Support/                                 Presenters, SEO, sanitiser, embed parser
+resources/js/app.js          Inertia bootstrap — mounts Vue, Ziggy, global $t()
 resources/js/Pages/          One .vue file per Inertia route
-resources/js/Layouts/        AuthenticatedLayout / GuestLayout
+resources/js/Pages/Public/   Home / Show / Contact
+resources/js/Pages/Admin/    Dashboard + Projects (Index / Create / Edit)
+resources/js/Layouts/        PublicLayout / AdminLayout / AuthenticatedLayout / GuestLayout
 resources/js/Components/     Shared form + UI primitives
+resources/js/Composables/    useAnalytics.ts, useTranslations.js, useEmbedPreview.js
+lang/en, lang/id             Translations, shared to Vue as Inertia props
 resources/views/app.blade.php  The single Blade shell Inertia renders into
 routes/web.php               App routes
 routes/auth.php              Breeze auth routes
+routes/console.php           Scheduler (nightly backups) — there is no Console\Kernel
+docs/PORTFOLIO.md            CMS operating manual: setup, admin usage, deployment
 ```
+
+## Portfolio CMS
+
+The site is a database-backed CMS: `Project` (media library cover + gallery, Tiptap
+rich text, embeds) with `Category`/`Tag` many-to-many. `/admin` is a custom Inertia +
+Vue panel guarded by the `admin` middleware and the matching Gate; `is_admin` is a
+column on `users` and is deliberately **not** fillable. Public reads are cached
+forever and invalidated by a version counter on every write.
+
+Read `docs/PORTFOLIO.md` before changing any of it — it records the deviations from
+the original brief and the local environment traps (two PHP builds, missing ext-zip).
 
 ## Conventions
 

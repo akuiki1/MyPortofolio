@@ -47,6 +47,17 @@ return [
             'report' => false,
         ],
 
+        /*
+         * Nightly database + media archives written by spatie/laravel-backup.
+         * Kept out of `local` so a stray Storage::deleteDirectory() cannot reach it.
+         */
+        'backup' => [
+            'driver' => 'local',
+            'root' => storage_path('backup'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

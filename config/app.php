@@ -65,7 +65,12 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    /*
+     * The admin form uses <input type="datetime-local">, which submits the wall
+     * clock the author is looking at. With UTC here, "publish at 08:00" from
+     * WIB (UTC+7) silently becomes a project scheduled 7 hours in the future.
+     */
+    'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta'),
 
     /*
     |--------------------------------------------------------------------------
