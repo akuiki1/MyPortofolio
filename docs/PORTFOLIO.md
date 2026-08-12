@@ -174,18 +174,30 @@ Additional columns beyond the listed schema: `embeds` (json), `meta_title`,
 
 ## 5. Environment gotchas on this machine
 
-- **Laragon runs two PHP builds.** CLI is 8.3.16, Apache is 8.5.3. The Apache build
-  has `;extension=zip` commented out, and `spatie/laravel-backup`'s config evaluates
-  `ZipArchive::CM_DEFAULT` at load time — which 500s *every* request. The package is
-  therefore excluded from auto-discovery (`composer.json` → `dont-discover`) and
-  registered in `bootstrap/providers.php` only when `extension_loaded('zip')`.
-  **To run backups locally: enable `extension=zip` in the Apache PHP's `php.ini` and
-  restart Apache**, or point Laragon at PHP 8.3.16, which already has it.
+- **Laragon runs two PHP builds.** CLI is 8.3.16; the web stack is **nginx +
+  php-cgi on 8.5.3** (`[apache] Use=0` in `laragon.ini` — there is no Apache here).
+  The 8.5.3 build shipped with `;extension=zip` commented out, and
+  `spatie/laravel-backup`'s config evaluates `ZipArchive::CM_DEFAULT` at load time —
+  which 500s *every* request. Two things were done about it:
+  1. `extension=zip` is now enabled in
+     `C:\laragon\bin\php\php-8.5.3-Win32-vs17-x64\php.ini` (a timestamped
+     `php.ini.bak-*` sits next to it). Applying it means restarting the two
+     `php-cgi.exe -b localhost:9003/9004` workers, not just reloading nginx.
+  2. The package is still excluded from auto-discovery (`composer.json` →
+     `dont-discover`) and registered in `bootstrap/providers.php` only when
+     `extension_loaded('zip')`, so a PHP build without zip degrades to "no backup
+     commands" instead of a dead site.
+- **mysqldump is not on PATH** under Laragon, so `backup:run` could not dump the
+  database. `config/database.php` now reads `DB_DUMP_BINARY_PATH`, set in `.env` to
+  `C:/laragon/bin/mysql/mysql-8.4.3-winx64/bin`. Leave it empty on a Linux server.
 - `LOG_DEPRECATIONS_CHANNEL=null` in `.env` becomes PHP `null` and makes PHP 8.5 emit
   a deprecation on every request. `config/logging.php` now falls back with `?:`.
-- **Timezone.** `APP_TIMEZONE=Asia/Jakarta` is now set. The publish-date field is an
-  `<input type="datetime-local">`, which submits the wall clock you are looking at —
-  on the stock `UTC` setting, "publish at 08:00" from WIB quietly became a project
-  scheduled seven hours into the future.
+- **Timezone.** The publish-date field is an `<input type="datetime-local">`, which
+  submits the wall clock the author is looking at, so `APP_TIMEZONE` must match the
+  browser's timezone or "publish now" silently schedules into the future. This machine
+  reports **Singapore Standard Time (UTC+8)**, so `.env` is set to
+  `APP_TIMEZONE=Asia/Makassar`. If the Windows clock is wrong and you are really on
+  WIB, fix Windows first and switch this to `Asia/Jakarta` (the repo default in
+  `config/app.php`).
 - `VITE_APP_NAME` is not resolving `${APP_NAME}`, so page titles end in "- Laravel".
   Set it literally in `.env` (`VITE_APP_NAME=MyPortofolio`) and rebuild.
